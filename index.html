@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Matritsa</title>
+<style>
+:root{color-scheme:dark;--bg:#000;--g:#00ff66;--dim:#0b5d2c;--red:#ff4d4d}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:var(--bg);color:var(--g);font-family:"Courier New",monospace}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+body{height:calc(100vh + 130px);height:calc(100lvh + 130px);position:relative}
+#line{position:absolute;left:0;right:0;top:calc(100vh + 30px);top:calc(100lvh + 30px);height:64px}
+#line::before{content:"";position:absolute;left:0;right:0;top:31px;height:2px;background:repeating-linear-gradient(90deg,var(--g) 0 24px,transparent 24px 36px);box-shadow:0 0 8px var(--g);animation:run 1s linear infinite}
+@keyframes run{to{background-position:36px 0}}
+#hit{position:absolute;right:0;top:0;width:12.5%;height:100%;background:none;border:0;cursor:pointer}
+button:focus-visible{outline:2px solid var(--g)}
+#menu{position:fixed;inset:0;background:rgba(0,0,0,.94);display:none;align-items:center;justify-content:center;z-index:5}
+#menu.open{display:flex}
+#menu{overflow:auto}
+.box{width:min(360px,94vw);margin:auto;border:1px solid var(--g);box-shadow:0 0 14px #00ff6655;background:repeating-linear-gradient(0deg,#000 0 3px,#021207 3px 4px);padding:0 12px 8px}
+.bar{margin:0 -12px 10px;padding:6px 12px;background:var(--g);color:#000;font-weight:bold;text-align:left}
+#out{height:44px;font-size:24px;letter-spacing:6px;line-height:44px;text-align:left;border-bottom:1px dashed var(--dim);margin-bottom:6px;white-space:nowrap;overflow:hidden}
+#out::before{content:"> "}
+#out::after{content:"_";animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+#msg{min-height:24px;margin-bottom:10px}
+.keys{display:grid;grid-template-columns:repeat(6,1fr);gap:5px}
+.keys .wide{grid-column:span 3}
+.keys button{height:40px;font:18px "Courier New",monospace;color:var(--g);background:#000;border:1px solid var(--dim);cursor:pointer}
+.keys button:active{background:var(--dim)}
+#close{margin-top:16px;background:none;border:0;color:var(--g);font:16px "Courier New",monospace;padding:10px}
+[hidden]{display:none!important}
+#top{position:fixed;top:env(safe-area-inset-top,0px);left:8px;right:8px;max-height:40vh;overflow:auto;z-index:2}
+.row{display:flex;gap:8px;align-items:center;background:#000;border:1px solid var(--g);padding:6px 8px;margin-top:6px;text-align:left}
+.row span{flex:1;min-width:0;overflow-wrap:anywhere;font-size:14px}
+.row button,.pick{font:14px "Courier New",monospace;color:var(--g);background:#000;border:1px solid var(--dim);padding:8px;cursor:pointer}
+.pick{display:block;margin:6px 0;border-style:dashed;text-align:center}
+#list{max-height:45vh;overflow:auto}
+#st{min-height:20px;font-size:14px;margin:6px 0}
+#chat{position:fixed;inset:0;z-index:6;background:#000;display:flex;flex-direction:column;padding:env(safe-area-inset-top,0px) 8px env(safe-area-inset-bottom,0px)}
+#chat header,#send,#enter{display:flex;gap:6px;padding:8px 0;align-items:center}
+#chat header span{flex:1}
+#chat button,#chat input,#chat textarea,#chat label{font:16px "Courier New",monospace;color:var(--g);background:#000;border:1px solid var(--dim);padding:10px}
+#enter input,#send textarea{flex:1;min-width:0}
+#msgs{flex:1;overflow:auto}
+.m{border-left:2px solid var(--g);padding:4px 8px;margin:8px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.m img{display:block;max-width:100%;max-height:50vh}
+.m button{display:block;margin-top:4px}
+#login{display:flex;flex-direction:column;gap:8px;margin:8px 0}
+#login input,#login button{font:16px "Courier New",monospace;color:var(--g);background:#000;border:1px solid var(--dim);padding:10px}
+</style>
+</head>
+<body>
+<canvas id="c" aria-hidden="true"></canvas>
+<div id="line"><button id="hit" aria-label="Kod kiritish menyusini ochish"></button></div>
+<div id="top"></div>
+<div id="chat" hidden>
+  <header><span id="title">root@chat:~#</span><button id="leave">Chiqish</button></header>
+  <div id="enter"><input id="room" type="password" maxlength="64" placeholder="Chat kodi" autocomplete="off"><button id="go">Kirish</button></div>
+  <div id="msgs"></div>
+  <div id="cst" aria-live="polite"></div>
+  <div id="send" hidden><label>+<input type="file" id="att" hidden></label><textarea id="text" rows="2" maxlength="4000" placeholder="Xabar yozing"></textarea><button id="post">Yuborish</button></div>
+</div>
+<div id="menu" role="dialog" aria-label="Kod kiritish">
+  <div class="box">
+    <div class="bar">root@tizim:~# kirish</div>
+    <div id="pad">
+    <div id="out"></div>
+    <div id="msg" aria-live="polite">Kodni kiriting</div>
+    <div class="keys" id="keys"></div>
+    </div>
+    <div id="panel" hidden>
+      <div id="login"><input id="pass" type="password" placeholder="Parol"><button id="in">Kirish</button></div>
+      <label class="pick" id="pickl">[ + Fayl yuklash ]<input type="file" id="file" hidden></label>
+      <div id="st" aria-live="polite"></div>
+      <div id="list"></div>
+    </div>
+    <button id="close">Yopish</button>
+  </div>
+</div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+// 1) Firebase konsolidan o'zingizning sozlamalaringizni shu yerga qo'ying
+const firebaseConfig = {
+  apiKey: "AIzaSyC7Jm4_07THKEnJDWHh2PWcb1yqb3HFjhs",
+  authDomain: "fayl27.firebaseapp.com",
+  projectId: "fayl27",
+  appId: "1:811045239247:web:75548e87e4edf751737aba"
+};
+
+// 2) Authentication'da yaratgan emailingizni yozing
+const ADMIN_EMAIL="robototexnika212223@gmail.com";
+
+const $=id=>document.getElementById(id);
+const c=$("c"),x=c.getContext("2d"),S=16;
+let rows=[],W,H,cols,off=0;
+const bit=()=>Math.random()<.5?"0":"1";
+const row=()=>Array.from({length:cols},bit);
+function size(){
+  const r=devicePixelRatio||1;W=c.clientWidth;H=c.clientHeight;
+  c.width=W*r;c.height=H*r;x.setTransform(r,0,0,r,0,0);
+  cols=Math.floor(W/12);rows=Array.from({length:Math.ceil(H/S)+1},row);
+}
+size();addEventListener("resize",size);
+setInterval(()=>{
+  x.clearRect(0,0,W,H);x.font="12px monospace";x.fillStyle="#00ff66";x.textAlign="center";
+  off+=3;if(off>=S){off-=S;rows.pop();rows.unshift(row())}
+  const floor=$("line").getBoundingClientRect().top+32;
+  x.save();x.beginPath();x.rect(0,0,W,floor-3);x.clip();
+  rows.forEach((r,j)=>r.forEach((ch,i)=>x.fillText(ch,(i+.5)*W/cols,j*S+off)));
+  x.restore();
+},40);
+
+let db=null,auth=null;
+try{firebase.initializeApp(firebaseConfig);db=firebase.firestore();auth=firebase.auth()}catch(e){console.error(e)}
+const MAX=5*1024*1024,CHUNK=700000;
+const SPECIAL={FAYLMD:"archive",MANAGER:"main"};
+const menu=$("menu"),out=$("out"),msg=$("msg");
+const say=t=>{$("st").textContent=t;$("cst").textContent=t};
+const lock=on=>document.documentElement.style.overflow=on?"hidden":"";
+function btn(t,fn){const b=document.createElement("button");b.textContent=t;b.onclick=fn;return b}
+
+/* Fayllar Firestore'da bo'laklab saqlanadi */
+async function putFile(file){
+  if(file.size>(room?5:25)*1048576)throw new Error("fayl juda katta");
+  const url=await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(file)});
+  const data=url.slice(url.indexOf(",")+1),id=crypto.randomUUID(),n=Math.ceil(data.length/CHUNK);
+  for(let i=0;i<n;i++)await db.doc("blobs/"+id+"/parts/"+i).set({d:data.slice(i*CHUNK,(i+1)*CHUNK)});
+  return {id,n,name:file.name,type:file.type||"application/octet-stream",size:file.size};
+}
+const cache=new Map();
+async function fileUrl(f,progress){
+  if(cache.has(f.id))return cache.get(f.id);
+  const parts=[];
+  for(let i=0;i<f.n;i++){
+    for(let k=0;;k++){
+      try{parts.push(await db.doc("blobs/"+f.id+"/parts/"+i).get());break}
+      catch(e){if(k>=5)throw e;await new Promise(r=>setTimeout(r,3000))}
+    }
+    if(progress)progress(Math.round((i+1)*100/f.n));
+  }
+  const bin=atob(parts.map(p=>p.data().d).join("")),bytes=new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+  const type=/^image\/(png|jpeg|gif|webp)$/.test(f.type)?f.type:"application/octet-stream";
+  const u=URL.createObjectURL(new Blob([bytes],{type}));cache.set(f.id,u);return u;
+}
+let busy=false;
+async function download(f){
+  if(busy)return;busy=true;
+  const s=document.createElement("div");s.className="row";s.style.cssText="position:fixed;left:8px;right:8px;bottom:8px;z-index:9";
+  s.textContent="Yuklab olinmoqda... 0%";document.body.append(s);
+  try{const a=document.createElement("a");a.href=await fileUrl(f,p=>s.textContent="Yuklab olinmoqda... "+p+"%");a.download=f.name;document.body.append(a);a.click();a.remove();s.textContent="Tayyor ✓"}
+  catch(e){s.textContent="Yuklab olinmadi. Internetni tekshirib, qayta bosing."}
+  busy=false;setTimeout(()=>s.remove(),6000);
+}
+function item(f,onDelete){
+  const d=document.createElement("div"),n=document.createElement("span");
+  d.className="row";n.textContent=f.name;d.append(n,btn("Yuklab olish",()=>download(f)));
+  if(onDelete)d.append(btn("O‘chirish",()=>{if(confirm("O‘chirilsinmi?"))onDelete().catch(e=>say(e.message))}));
+  return d;
+}
+
+/* Bosh ekran fayllari */
+if(db)db.collection("main").orderBy("t","desc").onSnapshot(q=>$("top").replaceChildren(...q.docs.map(d=>item(d.data()))),console.error);
+
+/* FAYLMD va MANAGER (faqat egasi) */
+let mode=null,unFiles=null;
+function showFiles(){
+  if(unFiles){unFiles();unFiles=null}
+  $("list").replaceChildren();
+  const user=auth&&auth.currentUser;
+  $("login").hidden=!!user;$("pickl").hidden=!user;
+  if(!mode||!user)return;
+  unFiles=db.collection(mode).orderBy("t","desc").onSnapshot(q=>{
+    $("list").replaceChildren(...q.docs.map(d=>item(d.data(),async()=>{const f=d.data();await d.ref.delete();for(let i=0;i<f.n;i++)await db.doc("blobs/"+f.id+"/parts/"+i).delete()})));
+  },()=>say("Ruxsat yo‘q: bu akkaunt egasi emas"));
+}
+if(auth)auth.onAuthStateChanged(()=>{if(mode)showFiles()});
+function openFiles(m){mode=m;$("pad").hidden=true;$("panel").hidden=false;say("");showFiles()}
+$("in").onclick=()=>auth.signInWithEmailAndPassword(ADMIN_EMAIL,$("pass").value).then(()=>{$("pass").value="";say("")}).catch(()=>say("Parol noto‘g‘ri"));
+$("file").onchange=async e=>{
+  const file=e.target.files[0],m=mode;e.target.value="";if(!file)return;
+  say("Yuklanmoqda...");
+  try{const f=await putFile(file);await db.collection(m).doc(f.id).set({...f,t:Date.now()});say("Yuklandi ✓")}
+  catch(err){say("Yuklanmadi: "+err.message)}
+};
+
+/* Chat */
+let room=null,unChat=null;
+const clean=v=>v.toUpperCase().replace(/[^A-Z0-9]/g,"");
+async function roomRef(code){
+  const h=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(code));
+  return db.doc("rooms/"+[...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,"0")).join(""));
+}
+function resetChat(){if(unChat)unChat();unChat=room=null;$("msgs").replaceChildren();$("send").hidden=true;$("enter").hidden=false;$("room").value="";$("text").value="";$("cst").textContent=""}
+function openChat(){resetChat();$("chat").hidden=false;lock(true)}
+$("leave").onclick=()=>{resetChat();$("chat").hidden=true;lock(false)};
+function showRoom(ref){
+  room=ref;$("enter").hidden=true;$("send").hidden=false;say("");
+  unChat=ref.collection("msgs").orderBy("t").onSnapshot(q=>{
+    const box=$("msgs");box.replaceChildren(...q.docs.map(d=>bubble(d.data())));box.scrollTop=box.scrollHeight;
+  },()=>say("Xabarlarni o‘qib bo‘lmadi"));
+}
+function bubble(m){
+  const d=document.createElement("div");d.className="m";
+  if(m.text)d.append(m.text);
+  const f=m.file;
+  if(f){
+    if(/^image\/(png|jpeg|gif|webp)$/.test(f.type)){const i=new Image();i.alt=f.name;fileUrl(f).then(u=>i.src=u);d.append(i)}
+    else d.append(f.name);
+    d.append(btn("Yuklab olish",()=>download(f)));
+  }
+  return d;
+}
+async function enterRoom(){
+  const code=clean($("room").value);
+  if(code.length<4||code.length>12||SPECIAL[code]||code==="CREATES"){say("4–12 ta lotin harfi yoki raqam yozing");return}
+  if(!db){say("Firebase sozlanmagan");return}
+  say("Ulanmoqda...");
+  try{
+    const ref=await roomRef(code);
+    if(!(await ref.get()).exists)await ref.set({t:Date.now()});
+    if(!$("chat").hidden&&!room)showRoom(ref);
+  }catch(e){say("Ulanib bo‘lmadi: "+e.message)}
+}
+$("go").onclick=enterRoom;
+$("room").onkeydown=e=>{if(e.key==="Enter")enterRoom()};
+$("post").onclick=async()=>{
+  const t=$("text").value.trim();if(!t||!room)return;
+  $("post").disabled=true;
+  try{await room.collection("msgs").add({text:t,t:Date.now()});$("text").value="";say("")}catch(e){say("Yuborilmadi: "+e.message)}
+  $("post").disabled=false;
+};
+$("att").onchange=async e=>{
+  const file=e.target.files[0],target=room;e.target.value="";if(!file||!target)return;
+  say("Yuklanmoqda...");
+  try{const f=await putFile(file);await target.collection("msgs").add({file:f,t:Date.now()});say("")}
+  catch(err){say("Yuborilmadi: "+err.message)}
+};
+
+/* Kod menyusi */
+let val="",checking=false;
+function show(t,red){out.textContent="*".repeat(val.length);msg.textContent=t;msg.style.color=red?"var(--red)":"var(--g)"}
+function close(){mode=null;showFiles();$("pad").hidden=false;$("panel").hidden=true;menu.classList.remove("open");val="";lock(false)}
+$("hit").onclick=()=>{val="";show("Kodni kiriting");menu.classList.add("open");lock(true)};
+$("close").onclick=close;
+async function submit(){
+  const code=val;val="";
+  if(code==="CREATES"){close();openChat();return}
+  if(SPECIAL[code]){openFiles(SPECIAL[code]);return}
+  if(!db){show("Firebase sozlanmagan",true);return}
+  show("Tekshirilmoqda...");checking=true;
+  try{
+    const ref=await roomRef(code);
+    const found=code.length>=4&&(await ref.get()).exists;
+    if(!menu.classList.contains("open"))return;
+    if(found){close();openChat();showRoom(ref)}else show("[ RAD ETILDI ] qayta urining",true);
+  }catch(e){show("Ulanib bo‘lmadi",true)}
+  finally{checking=false}
+}
+function press(k){
+  if(checking)return;
+  if(k==="⌫"){val=val.slice(0,-1);show("Kodni kiriting")}
+  else if(k==="OK")submit();
+  else if(val.length<12){val+=k;show("Kodni kiriting")}
+}
+[..."1234567890ABCDEFGHIJKLMNOPQRSTUVWXYZ","⌫","OK"].forEach(k=>{
+  const b=btn(k,()=>press(k));if(k==="⌫"||k==="OK")b.className="wide";$("keys").appendChild(b);
+});
+addEventListener("keydown",e=>{
+  if(!menu.classList.contains("open"))return;
+  if(e.key==="Escape")close();
+  else if(mode)return;
+  else if(/^[a-z0-9]$/i.test(e.key))press(e.key.toUpperCase());
+  else if(e.key==="Backspace")press("⌫");
+  else if(e.key==="Enter"){e.preventDefault();press("OK")}
+});
+</script>
+</body>
+</html>
