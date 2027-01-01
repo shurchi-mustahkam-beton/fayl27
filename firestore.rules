@@ -1,0 +1,18 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function owner() {
+      return request.auth != null && request.auth.token.email == "robototexnika212223@gmail.com";
+    }
+    match /main/{id}    { allow read: if true; allow write: if owner(); }
+    match /archive/{id} { allow read, write: if owner(); }
+    match /rooms/{room} {
+      allow get, create: if true;
+      match /msgs/{id} { allow read, create: if true; }
+    }
+    match /blobs/{file}/parts/{part} {
+      allow get, create: if true;
+      allow delete: if owner();
+    }
+  }
+}
